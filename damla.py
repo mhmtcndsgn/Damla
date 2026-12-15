@@ -47,7 +47,7 @@ from PySide6.QtCore import QLockFile, QPoint, QRect, QSettings, Qt, QThread, QTi
 from PySide6.QtGui import QAction, QActionGroup, QCursor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon, QWidget
 
-SURUM = "1.2.0"
+SURUM = "1.2.1"
 PAKET = getattr(sys, "frozen", False)   # True: .exe olarak çalışıyor
 KLASOR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))  # uygulamanın kendi dosyaları
 
@@ -419,12 +419,23 @@ class ClaudeIzleyici(QThread):
                 pencere = kontroller[hwnd] = auto.ControlFromHandle(hwnd)
             if hizli_kosul is not None:
                 bulunan = pencere.Element.FindAll(4, hizli_kosul)  # 4 = tüm alt öğeler
-                return {(bulunan.GetElement(i).CurrentName or "").strip() for i in range(bulunan.Length)}
+                adlar_ = set()
+                for i in range(bulunan.Length):
+                    oge = bulunan.GetElement(i)
+                    ad = (oge.CurrentName or "").strip()
+                    # Mesaj kutusu boşken gönder düğmesi ekranda durur ama pasiftir: sayılmaz
+                    if ad == DUGME_MESAJ_YAZILIYOR and not oge.CurrentIsEnabled:
+                        continue
+                    adlar_.add(ad)
+                return adlar_
             adlar_ = set()
             for kontrol, _ in auto.WalkControl(pencere, includeTop=False, maxDepth=60):
                 try:
                     if kontrol.ControlTypeName == "ButtonControl":
-                        adlar_.add((kontrol.Name or "").strip())
+                        ad = (kontrol.Name or "").strip()
+                        if ad == DUGME_MESAJ_YAZILIYOR and not kontrol.IsEnabled:
+                            continue      # pasif gönder düğmesi: kutu boş
+                        adlar_.add(ad)
                 except Exception:
                     pass
             return adlar_
