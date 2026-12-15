@@ -62,7 +62,15 @@ VERI_KLASORU = Path(os.environ.get("APPDATA", str(Path.home()))) / "Damla" if PA
 
 def gunluk(metin):
     """Bilgi mesajı: konsola yazar; .exe iken ayrıca damla.log dosyasına ekler."""
-    print(metin)
+    try:
+        print(metin)
+    except (UnicodeEncodeError, OSError, ValueError):
+        # Konsol Türkçe karakterleri desteklemiyorsa (ör. cp1252) yazılamayanları değiştir
+        try:
+            kod = getattr(sys.stdout, "encoding", None) or "ascii"
+            print(metin.encode(kod, "replace").decode(kod, "replace"))
+        except Exception:
+            pass
     if PAKET:
         try:
             VERI_KLASORU.mkdir(parents=True, exist_ok=True)
