@@ -1,0 +1,18 @@
+# Derleme çıktıları ve geçici dosyalar
+.venv/
+dist/
+build/
+_derleme/
+__pycache__/
+*.spec
+_surum.txt
+exe_yap_gunluk.txt
+
+# Kaynak koddan çalışırken oluşan kişisel dosyalar
+damla_ayar.ini
+damla.lock
+*.log
+
+# Geliştirme sırasında kullanılan geçici testler
+bildirim_test.py
+bildirim_test_sonuc.txt
