@@ -1,0 +1,76 @@
+name: Damla derle ve yayınla
+
+# Elle başlatılır: Actions > "Damla derle ve yayınla" > Run workflow
+on:
+  workflow_dispatch:
+    inputs:
+      surum:
+        description: "Sürüm (damla.py içindeki SURUM ile aynı olmalı, örn. 1.2.0)"
+        required: true
+      on_surum:
+        description: "Ön sürüm olarak yayınla (kullanıcılara güncelleme olarak gitmez)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  derle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Paketleri kur
+        run: python -m pip install -r requirements.txt
+
+      - name: Sürüm numarasını doğrula
+        shell: pwsh
+        run: |
+          $kod = python damla.py --surum
+          if ($kod -ne "${{ inputs.surum }}") {
+            throw "damla.py içindeki sürüm ($kod) ile girilen sürüm (${{ inputs.surum }}) aynı değil."
+          }
+
+      - name: Testleri çalıştır
+        run: python -m unittest -v
+
+      - name: Derle (exe + kurulum + özet)
+        shell: cmd
+        run: exe_yap.bat
+
+      - name: Derleme kaydını göster
+        if: always()
+        shell: cmd
+        run: if exist exe_yap_gunluk.txt type exe_yap_gunluk.txt
+
+      - name: Çıktıları denetle
+        shell: pwsh
+        run: |
+          $kurulum = "dist/Damla-Kurulum-${{ inputs.surum }}.exe"
+          if (-not (Test-Path $kurulum)) { throw "Kurulum dosyası üretilmedi." }
+          if (-not (Test-Path "dist/SHA256SUMS.txt")) { throw "Özet dosyası üretilmedi." }
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Çıktıları sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: Damla-${{ inputs.surum }}
+          path: |
+            dist/Damla-Kurulum-${{ inputs.surum }}.exe
+            dist/SHA256SUMS.txt
+
+      - name: Yayınla
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $secenek = @()
+          if ("${{ inputs.on_surum }}" -eq "true") { $secenek += "--prerelease" }
+          gh release create "v${{ inputs.surum }}" `
+            "dist/Damla-Kurulum-${{ inputs.surum }}.exe" "dist/SHA256SUMS.txt" `
+            --title "Damla ${{ inputs.surum }}" --generate-notes @secenek
